@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Орбита апгрейд</title>
+<style>
+:root{color-scheme:dark;--card:#1b2945;--line:#35476e;--gold:#ffc83d}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:430px;padding:12px 12px 90px;font-family:system-ui,sans-serif;background:#101a30;color:#f4f7ff;text-align:center}
+button{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:9px}
+button:disabled{opacity:.4}button.on{border-color:var(--gold);color:var(--gold)}
+.gold{background:var(--gold);border:0;color:#22170a;font-weight:800;width:100%;padding:16px;margin-top:10px}
+header{display:flex;justify-content:space-between;font-weight:800;font-size:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{overflow-wrap:anywhere;border-bottom:5px solid;font-size:13px;min-height:100px;background:var(--card);border-radius:8px;padding:6px}
+button.item{border-width:2px 2px 5px;width:100%}
+.ico{display:block;font-size:36px}
+.box{background:var(--card);border-radius:12px;padding:14px;margin:10px 0}
+#wheel{width:230px;height:230px;border-radius:50%;margin:14px auto;display:grid;place-items:center;position:relative}
+#hole{width:184px;height:184px;border-radius:50%;background:#0c1426;display:grid;place-items:center;font-size:36px;font-weight:800}
+#arrow{position:absolute;inset:0}#arrow::before{content:"▼";color:#fff;position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:28px}
+#quick{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px}#quick button{padding:9px 0}
+#roll{overflow:hidden;position:relative;margin:12px 0;height:140px}
+#roll::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;background:var(--gold)}
+.strip{display:flex;position:absolute;left:50%}
+.row{position:relative;overflow:hidden;height:140px}.row.small{height:84px;margin-bottom:4px}
+.row.small .item{height:84px;min-height:0;overflow:hidden;font-size:9px;padding:2px}.row.small svg{height:30px}.row.small svg.g{height:1em}
+.strip .item{flex:0 0 96px;margin:0 2px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:4px;padding:8px;background:#0c1426}
+nav button{flex:1;min-width:0;font-size:10px;padding:10px 0}
+[data-sel]{background:#6a5415!important;border-color:var(--gold)!important}
+#feed{display:flex;gap:6px;overflow-x:auto;margin-top:8px}#feed>div{flex:0 0 92px;font-size:10px;background:var(--card);border-radius:8px;border-bottom:3px solid;padding:4px;overflow-wrap:anywhere}
+.multi{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.snow{position:fixed;top:-20px;pointer-events:none;color:#fff;z-index:5;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(30px,105vh) rotate(360deg)}}
+body{background:linear-gradient(#24467c,#101a30 500px) fixed}
+header{border-bottom:6px dotted var(--gold);padding-bottom:8px}
+.scene{position:relative;margin:10px -12px 0;padding:14px 0 6px;overflow:hidden;border-radius:16px}
+.scene>svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.scene>#wheel{z-index:1}
+.opts{display:flex;gap:6px;width:max-content}.opts button{width:44px;height:44px;padding:0;font-size:20px}
+.scene>.opts{position:absolute;z-index:2;left:10px;top:10px;flex-direction:column}
+.g{width:1em;height:1em;vertical-align:-.12em}
+#plus{padding:0 9px;margin-left:8px;border-color:var(--gold);color:var(--gold);line-height:1.2}
+#promo input{font:inherit;width:100%;padding:10px;border-radius:10px;border:2px solid var(--line);background:#0c1426;color:#fff;text-align:center}
+</style>
+</head>
+<body>
+<header><span>🎄 Орбита <small id="online"></small></span><span><span id="coins"></span><button id="plus" aria-label="Ввести промокод" onclick="$('promo').hidden=!$('promo').hidden">+</button></span></header>
+<div id="promo" class="box" hidden><button class="gold" onclick="topup()">Пополнить в Telegram</button><button class="gold" onclick="withdraw()">Вывести через Telegram</button><p><input id="code" placeholder="Промокод" autocomplete="off"></p><button class="gold" onclick="promo()">Активировать</button><p id="pmsg"></p></div>
+<div id="feed"></div>
+<main id="main"></main>
+<nav id="nav"></nav>
+<script>
+const G='<svg class="g" viewBox="0 0 24 24" aria-label="голда"><circle cx="12" cy="12" r="11" fill="#ffc83d" stroke="#a6701c" stroke-width="2"/><text x="12" y="17" text-anchor="middle" font-size="14" font-weight="900" fill="#5a3a08">G</text></svg>';
+// свои рисунки: пистолет, ПП, автомат, снайперка, штык, керамбит, бабочка
+const shapes={
+x:"M10 18H90V52H10ZM10 26H90V30H10Z",
+h:"M38 16H62V54H38ZM44 8H56V16H44ZM56 8L70 14V34H64V18L56 14Z",
+p:"M15 14H85V27H52L46 52H28L34 27H15Z",
+s:"M8 18H76V14H92V30H60V50H50V30H42L36 48H24L30 30H8Z",
+r:"M3 22L22 18H62V14H70V20H97V25H72V30H60L66 50L54 52L48 30H40L34 46H26L30 30L5 40Z",
+a:"M2 26L24 22H34V13H62V22H70V25H98V30H64V34H46L40 46H32L34 34L4 44Z",
+k:"M5 34Q30 14 68 24L68 36H30ZM70 20H76V40H70ZM76 24H96V36H76Z",
+g:"M28 56L24 34L12 24L18 18L30 28V8H38V27H42V3H50V27H54V7H62V29H66V15H74L70 44L60 56Z",
+c:"M14 50Q10 14 52 14L60 26Q30 22 26 36ZM54 14L76 24L70 36L56 28ZM72 24a11 11 0 1 0 .1 0ZM75 30a5 5 0 1 1-.1 0Z",
+f:"M40 20H60V56H40ZM45 10H55V20H45ZM55 10L70 14L68 40L62 38L63 18L55 16Z",
+b:"M4 30Q22 20 50 26V34H20ZM50 20L95 12L97 20L52 28ZM52 32L97 40L95 48L50 40Z"};
+const pal={r:"#e33",o:"#f80",y:"#fd3",g:"#3b5",c:"#4df",b:"#36d",p:"#83e",m:"#f3a",w:"#eee",k:"#333",z:"#a6701c"};
+const art=i=>{const [a,b]=[...items[i][5]].map(x=>pal[x]);return `<svg viewBox="0 0 100 60" width="100%" height="48"><linearGradient id="g${i}" x2="1" y2="1"><stop offset=".25" stop-color="${a}"/><stop offset=".8" stop-color="${b}"/></linearGradient><path d="${shapes[items[i][0]]}" fill="url(#g${i})" stroke="#fff" stroke-opacity=".5"/></svg>`};
+const box=(n,w=100)=>`<svg viewBox="0 0 100 80" width="${w}%" height="${w>100?100:80}"><rect x="8" y="30" width="84" height="44" rx="6" fill="${cases[n][1]}"/><rect x="5" y="18" width="90" height="18" rx="7" fill="${cases[n][1]}" stroke="#0006"/><path d="M24 20V74M76 20V74" stroke="#ffd35a" stroke-width="6"/><rect x="42" y="30" width="16" height="16" rx="3" fill="#ffd35a"/><path d="M5 24Q10 10 25 17Q40 6 55 15Q75 6 95 24Q80 20 72 28Q65 18 52 24Q45 32 35 22Q20 20 5 24Z" fill="#fff"/></svg>`;
+// кейс|цвет|цена (кейс виден в списке, только если цена указана) / синие / фиолетовые / розовые / красные; в конце скина две буквы цвета
+const raw=`Prey|#444|1000/P350 Ink Spree bg;UMP45 Heatwave ro;FN FAL Charred Wood oy;M60 Warp pm/MP5 Tiles yg;Akimbo Uzi Spray bm;M110 Grid yg/USP Rainforest mc;Akimbo Uzi Toco gk;FAMAS Feral mp/M16 Raiva gm;SPAS Glide bo
+Origin|#8a6a2a|1000/Desert Eagle Predator ko;AKR12 Pixel Camo yk;SM1014 Pathfinder ow;AWM Phoenix yk/P350 Neon rw;UMP45 Cyberpunk cw;P90 Ghoul rk/M4 Necromancer pc;AKR12 Railgun pp;M16 Winged rw/G22 Nest mo;AKR Treasure Hunter yg;M9 Bayonet Ancient ow;M9 Bayonet Scratch kr;M9 Bayonet Universe mp;M9 Bayonet Dragon Glass cw
+Nightmare|#335|1500/USP Suture gr;M110 Dark Pact rk/MAC10 Arcane Surge pk;M16 Wraithwood wk/FN FAL Astral Rift pc/VAL Widow's Weave gp
+Furious|#a33|4000/Desert Eagle Red Dragon rk;UMP45 Shark wg;M4 PRO rk;AWM Scratch kr/FAMAS Beagle cr;AKR Sport yw;M40 Quake ow/UMP45 Winged rw;SM1014 Necromancer cp;AWM Gear ok/P350 Forest Spirit gy;FAMAS Fury yo;Karambit Claw rk;Karambit Dragon Glass cb;Karambit Scratch kr;Karambit Universe mp
+Rival|#56a|2000/P350 Rally rw;FAMAS Hull wr;AKR Carbon kr;M40 Beagle cw/Desert Eagle Dragon Glass cb;MP7 Offroad ow;M4 Grand Prix yk/G22 Frost Wyrm bp;MP7 Arcade pw;AKR Necromancer wp/UMP45 Beast mp;AWM Genesis pw;jKommando Ancient ow;jKommando Reaper wr;jKommando Floral pb;jKommando Luxury yk
+Empire|#685|1000/P350 Oni wr;TEC-9 Tropic cg;M4 Demon kw;M4A1 Kitsune kr/MP7 Palace wy;FAMAS Anger yc;M60 Steam Beast oy/USP Chameleon pc;Desert Eagle Orochi pm;M60 Grunge mc/M4A1 Bubblegum cm;AWM BOOM yc;Gloves Burning Fists ro;Gloves Punk mk;Gloves Champion wy;Gloves Steam Rider ok
+Revenge|#722|1000/USP Ignite ok;Berettas Soul Devourer rk;MAC10 Noxious yg;AKR Evolution kw/TEC-9 Tie Dye cw;P90 Clash pc;AWM Kings wy/Berettas Damascus ky;MAC10 Shogun Stripes wm;SPAS Taint yw/Desert Eagle Venator rc;M16 Shogun Stripes mc;Stiletto Soul Devourer rk;Stiletto Viper yo;Stiletto Tie Dye cm;Stiletto Damascus kw
+Breakout|#567|1500/Akimbo Uzi No Escape wr;AKR Arctic Camo wk;SPAS Waypoint wo;Mallard Polar Bear bw/P350 Lab Prototype yb;MAC10 Escape Plan bc;VAL Iron Wolf wr/Desert Eagle Razorwire wy;UMP45 Deep Cover rw;M110 Top Secret wr/USP Top Secret wr;M4 Dire Wolf cr
+Sunset Haze|#c64|2000/USP Sunset Haze ro/AKR Sunset Haze or/AWM Sunset Haze ry/M9 Bayonet Sunset Haze or;Karambit Sunset Haze ro;Sweet Sunset Haze yo;Skeleton Sunset Haze rw
+Ножи Nightmare|#224|15000////Karambit Widow's Weave gp;jKommando Plasma yp;Butterfly Ripple mp;Dual Daggers Contagion pg;Kukri Decay ym;Sting Arcane Surge pp
+Ножи Syndicate|#922|10000////M9 Bayonet Moonstone wc;Kunai Diffusion wr;Tanto Celestial Tiger yo;Kukri Cascade wc;Stiletto Ascend wr;Mantis Yokai rk
+Ножи Winter Tale|#27a|15000////Butterfly Wild West or;Kunai Fire Horse rk;Kukri Pixel Glass cb;Stiletto Empyrean wy;Mantis Glacier cb;Fang Ice Storm cw
+Перчатки Breakout|#345|40000////Gloves Firm Grip bw;Gloves Ice Storm cc;Gloves Iron Wolf rk;Gloves Arctic Camo ww;Gloves Razorwire wy;Gloves Jade Stone gk
+Золото|#b8860b/M4 Catalyst bc;FAMAS Protocol bc;M16 Needle bc;G22 Lion Lord bc;Desert Eagle Infection bc;AWM Polar Night bc/UMP45 Gas pm;P90 Iron Will pm;G22 Adam pm;MP7 Space Blaster pm;M4A1 Tempest pm;USP Warden pm/M110 Year Of The Tiger mp;P350 Festal Wrap mp;MP7 Graffiti mp;FAMAS Monster mp;M4A1 Mermaid mp/Akimbo Uzi Fire Horse ro;AKR12 Speedrun ro;M16 Sea Glint ro;G22 Impulse ro;Butterfly Starfall ro;Karambit Hologram ro/AKR Treasure Hunter yz;AWM Sport V2 yz;USP Genesis yz;Karambit Gold yz;AWM Treasure Hunter yz;Sting Mimicry yz;Butterfly Twilight yz;Desert Eagle Aureate yz;G22 Relic yz;Flash Solar yz;MAC10 Ruby Shadow yz;FN FAL Leather yz;Dual Daggers Harmony yz;Mallard PRO Gold yz
+Подарок Winter Tale|#43c|20000/Crate Dynasty ww;Crate Valor ww;Box Fable oz;Box Chameleon oz/Case Fable ko;Case Chameleon kg;Case Dynasty kp;Case Valor ky/Flash Solar yk;Sting Mimicry mc;Fragment Nameless wr/Mallard PRO Gold yz;AWM Treasure Hunter yz`;
+const types={x:"Crate,Box,Case,Fragment",h:"Flash",p:"P350,USP,G22,Desert Eagle,TEC-9,Berettas",s:"UMP45,MP5,MP7,MAC10,P90,Akimbo Uzi",r:"M16,FAMAS,FN FAL,M60,AKR12,AKR,M4A1,M4,VAL,SPAS,SM1014",a:"AWM,M110,M40,Mallard",c:"Karambit,Mantis,Fang",b:"Butterfly",g:"Gloves",f:"Flash",k:"M9 Bayonet,Kunai,Kukri,Stiletto,jKommando,Sting,Tanto,Dual Daggers,Sweet,Skeleton"};
+// цены с рынка со скриншотов; остальные подобраны по редкости
+const market={"Gloves Firm Grip":18000,"Gloves Ice Storm":25000,"Gloves Iron Wolf":32000,"Gloves Arctic Camo":45000,"Gloves Razorwire":70000,"Gloves Jade Stone":150000,"Desert Eagle Red Dragon":100,"P90 Clash":100,"Karambit Scratch":75000,"jKommando Floral":45000,"AKR Treasure Hunter":350000,"AWM Sport V2":345000,"USP Genesis":340000,"Karambit Gold":335000,"AWM Treasure Hunter":330000,"Sting Mimicry":289999,"Butterfly Twilight":275000,"Desert Eagle Aureate":260000,"G22 Relic":189000,"Flash Solar":167677,"MAC10 Ruby Shadow":139999,"FN FAL Leather":130099,"Dual Daggers Harmony":125000,"Mallard PRO Gold":112222,"M40 Beagle":47,"M60 Steam Beast":30,"AKR Sport":80,"USP Ignite":89,"AWM Gear":255,"AWM Kings":300,"M16 Shogun Stripes":1495,"Stiletto Viper":4099,"Karambit Sunset Haze":13000,"UMP45 Cyberpunk":13000,"Karambit Universe":73000,"Tanto Celestial Tiger":110000,"M4 Catalyst":5,"FAMAS Protocol":6,"M16 Needle":20,"G22 Lion Lord":25,"Desert Eagle Infection":50,"AWM Polar Night":499,"UMP45 Gas":29,"P90 Iron Will":30,"G22 Adam":80,"MP7 Space Blaster":110,"M4A1 Tempest":690,"USP Warden":790,"M110 Year Of The Tiger":99,"P350 Festal Wrap":170,"MP7 Graffiti":279,"FAMAS Monster":299,"M4A1 Mermaid":1200,"Akimbo Uzi Fire Horse":2500,"AKR12 Speedrun":7766,"M16 Sea Glint":16000,"G22 Impulse":18000,"Butterfly Starfall":25000,"Karambit Hologram":70000};
+const items=[],odds=[70,20,7,3,1];
+const cases=raw.split("\n").map(line=>{
+  const [head,...rows]=line.split("/"),[name,col,price]=head.split("|");
+  const groups=rows.map((row,r)=>row?row.split(";").map(t=>{
+    const full=t.slice(0,-3),cl=t.slice(-2);
+    let found=items.findIndex(x=>x[1]+" "+x[2]===full);
+    if(found>=0)return found;
+    let type,weapon;
+    for(const k in types)for(const w of types[k].split(","))if(full.startsWith(w+" ")){type=k;weapon=w}
+    const hash=[...full].reduce((a,c)=>(a*31+c.charCodeAt(0))%997,7);
+    const base="kcbg".includes(type)?14000:[10,90,500,3000][r];
+    items.push([type,weapon,full.slice(weapon.length+1),market[full]||Math.round(base*(.6+hash/1250)),r,cl]);
+    return items.length-1;
+  }):[]);
+  const used=groups.map((g,r)=>g.length?odds[r]:0),sum=used.reduce((a,b)=>a+b);
+  return [name,col,+price,groups,!!+price];
+});
+items.forEach(x=>{if((x[3]>=112000&&x[1]+" "+x[2]!=="Tanto Celestial Tiger")&&market[x[1]+" "+x[2]]){x[4]=4;x[5]="yz"}});
+// шансы дропа: чем дороже предмет, тем реже
+cases.forEach(c=>{
+  const g=c[3],total=g.reduce((a,x,r)=>a+(x.length?odds[r]:0),0);
+  // средний дроп по старым шансам: экономика кейсов остаётся прежней
+  const old=g.reduce((a,x,r)=>a+(x.length?odds[r]/total*x.reduce((q,i)=>q+items[i][3],0)/x.length:0),0);
+  if(!c[4])c[2]=Math.round(old*.11)*10;
+  const goal=c[0]==="Перчатки Breakout"?c[2]*.9:old;
+  const list=g.flat().sort((a,b)=>items[a][3]-items[b][3]);
+  const probs=k=>{const w=list.map(i=>Math.pow(items[i][3],-k)),sum=w.reduce((a,b)=>a+b);return w.map(x=>x/sum)};
+  let lo=0,hi=3;
+  for(let n=0;n<40;n++){const k=(lo+hi)/2;probs(k).reduce((a,p,j)=>a+p*items[list[j]][3],0)>goal?lo=k:hi=k}
+  const pr=probs(lo);
+  c[5]=list.map((i,j)=>[i,pr[j]]);
+});
+// кейсы по ценам: название|цвет|цена|самый дешёвый|самый дорогой
+"Старт|#2a7|150|50|500;Бронза|#a63|350|250|1000;Серебро|#789|500|350|1500;Платина|#288|750|500|2500;Рубин|#b24|900|600|3000;☁️ Клауд|#49c|1500|900|8000;🎄 Новый год 2027|#c33|2027|1000|12000".split(";").forEach(t=>{
+  const [name,col,price,lo,hi]=t.split("|").map((v,n)=>n>1?+v:v);
+  const all=items.map((x,i)=>i).filter(i=>items[i][3]>=lo&&items[i][3]<=hi).sort((a,b)=>items[a][3]-items[b][3]);
+  const list=all.length>15?Array.from({length:15},(v,n)=>all[Math.round(n*(all.length-1)/14)]):all;
+  cases.push([name,col,price,[],true,weigh(list,price*.9)]);
+});
+// подбирает шансы так, чтобы средняя цена дропа была около goal
+function weigh(list,goal){
+  const probs=k=>{const w=list.map(i=>Math.pow(items[i][3]/goal,-k)),t=w.reduce((a,b)=>a+b);return w.map(x=>x/t)};
+  let lo=-5,hi=5;
+  for(let n=0;n<40;n++){const k=(lo+hi)/2;probs(k).reduce((a,p,j)=>a+p*items[list[j]][3],0)>goal?lo=k:hi=k}
+  const pr=probs(lo);return list.map((i,j)=>[i,pr[j]]);
+}
+// статреки: копия каждого скина с ST, цена x2, из кейса выпадает в 5% случаев
+const plain=items.length;
+for(let i=0;i<plain;i++){const x=[...items[i]];x[1]="ST "+x[1];x[3]*=2;items.push(x)}
+function drop(n){let x=Math.random(),r=cases[n][5][0][0];for(const [i,p] of cases[n][5]){x-=p;if(x<0){r=i;break}}return Math.random()<.05?r+plain:r}
+const color=i=>["#4b73ff","#b44cff","#ff4fa3","#ff4d4d","#ffc83d"][items[i][4]];
+let s={coins:0,inv:[],name:"Игрок",opened:0,ups:0,best:-1,drops:[]};
+try{s=JSON.parse(localStorage.getItem("orbita4"))||s}catch(e){}
+const save=()=>{try{localStorage.setItem("orbita4",JSON.stringify(s))}catch(e){}window.cloud?.()};
+let page="cases",cur=null,won=null,mine=[],target=null,fixed=null,busy=false,picking=false,timer;
+const $=id=>document.getElementById(id);
+const card=(i,tag="div",attr="")=>`<${tag} class="item" style="border-color:${color(i)}" ${attr}>${art(i)}${items[i][1]}<br><b>${items[i][2]}</b><br>${items[i][3]} ${G}</${tag}>`;
+let add=0,sure=false,multi=1,csel=[];
+const stake=()=>mine.reduce((a,n)=>a+items[s.inv[n]][3],0);
+const base=()=>!mine.length||target===null?0:fixed??stake()/items[target][3]*.95;
+const need=c=>Math.max(0,Math.ceil((c-base())/.95*items[target][3]));
+const maxAdd=()=>!mine.length||target===null?0:Math.min(s.coins,need(.95));
+const chance=()=>base()?Math.min(Math.max(.95,base()),base()+add/items[target][3]*.95):0;
+function setAdd(v){
+  if(busy)return;
+  add=Math.max(0,Math.min(maxAdd(),Math.floor(+v||0)));
+  const c=chance();
+  $("wheel").style.background=`conic-gradient(var(--gold) ${c*360}deg,var(--line) 0)`;
+  $("hole").textContent=Math.round(c*1000)/10+"%";
+  $("addv").innerHTML=add+" "+G;$("adds").value=add;
+}
+function addTo(c){
+  if(!mine.length||target===null)return;
+  const n=need(c);
+  setAdd(n);
+  $("msg").textContent=n>s.coins?"Не хватает голды до "+c*100+"%":"";
+}
+function got(i){if(s.best<0||items[i][3]>items[s.best][3])s.best=i;s.drops.unshift(i);s.drops.length=Math.min(s.drops.length,30);window.share?.(i)}
+let live=null;
+function drawFeed(){
+  const list=live||s.drops.map(i=>({i,n:s.name}));
+  $("feed").innerHTML=list.filter(d=>items[d.i]).slice(0,15).map(d=>`<div style="border-color:${color(d.i)}">${art(d.i)}<b>${items[d.i][2]}</b><br>${String(d.n).slice(0,20).replace(/</g,"&lt;")}</div>`).join("");
+}
+function go(p){if(busy)return;csel=[];add=0;sure=false;page=p;cur=won=null;picking=false;draw()}
+
+const opts=()=>`<div class="opts"><button class="opt" id="snd" aria-label="Звук" onclick="toggle('mute')">${s.mute?"🔇":"🔊"}</button><button class="opt${s.fast?" on":""}" id="fst" aria-label="Быстрая прокрутка" onclick="toggle('fast')">⚡</button></div>`;
+function toggle(k){s[k]=!s[k];save();$("snd").textContent=s.mute?"🔇":"🔊";$("fst").classList.toggle("on",!!s.fast)}
+let ac,ticks=[];
+function beep(f=700,d=.04){
+  if(s.mute||!ac)return;
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);
+  o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);
+}
+function spinSound(ms){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  ticks.forEach(clearTimeout);ticks=[];
+  for(let t=0,gap=ms/90;t<ms*.9;t+=gap,gap*=1.09)ticks.push(setTimeout(beep,t));
+}
+// зимний фон за колесом
+function scene(){
+  const tree=(x,y,k,c)=>`<path transform="translate(${x} ${y}) scale(${k})" d="M0-90L28-45H14L42-5H24L52 35H-52L-24-5H-42L-14-45H-28Z" fill="${c}"/>`;
+  const dots=(list,r,c)=>list.map((p,n)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${c||["#ffd35a","#ff4d4d","#4cd4ff"][n%3]}"/>`).join("");
+  const gift=(x,y,w,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="3" fill="${c}"/><path d="M${x+w/2} ${y}v${w}M${x} ${y+w/3}h${w}" stroke="#ffd35a" stroke-width="5"/>`;
+  return `<svg class="bg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <rect width="400" height="300" fill="#14234a"/>${tree(120,170,1,"#1d3566")}${tree(290,160,1.2,"#1d3566")}${tree(380,190,1.1,"#24427a")}
+  <path d="M0 240Q100 205 200 245T400 230V300H0Z" fill="#b9cdf0"/>
+  ${tree(45,215,1.45,"#17603f")}${dots([[45,90],[30,135],[62,150],[22,185],[55,198],[75,230],[12,232]],5)}
+  <path d="M45 72l5 11h12l-10 8 4 12-11-7-11 7 4-12-10-8h12Z" fill="#ffd35a"/>
+  <g fill="#f4f8ff"><circle cx="345" cy="220" r="36"/><circle cx="345" cy="170" r="24"/></g>
+  <path d="M321 154H369L352 112Z" fill="#d93645"/><rect x="318" y="150" width="54" height="10" rx="5" fill="#fff"/><circle cx="352" cy="112" r="7" fill="#fff"/>
+  <rect x="323" y="188" width="44" height="10" rx="5" fill="#d93645"/><rect x="330" y="192" width="10" height="30" rx="4" fill="#d93645"/>
+  ${dots([[337,166],[354,166],[345,212],[345,228]],3,"#1b2230")}<path d="M345 172l-18 5 18 4Z" fill="#f80"/>
+  ${gift(62,248,34,"#d93645")}${gift(28,262,28,"#7a4cd9")}${gift(285,252,30,"#d93645")}
+  <rect x="368" y="236" width="24" height="34" rx="4" fill="#ffc83d" stroke="#5a3a18" stroke-width="5"/><path d="M364 236l16-13 16 13Z" fill="#5a3a18"/>
+  </svg>`;
+}
+
+function draw(){
+  pxp();save();drawFeed();
+  $("coins").innerHTML=s.coins+" "+G;
+  $("nav").innerHTML=[["cases","Кейсы"],["up","Апгрейд"],["craft","Крафт"],["tasks","Задания"],["shop","Магазин"],["inv","Инвентарь"],["me","Профиль"]].map(([p,n])=>`<button class="${p===page?"on":""}" onclick="go('${p}')">${n}</button>`).join("");
+  const m=$("main");
+  if(page==="cases"&&cur===null){
+    const list=cases.map((c,n)=>c[4]?`<button onclick="cur=${n};draw()">${box(n)}<br>${c[0]}<br>${c[2]} ${G}</button>`:"").join("");
+    m.innerHTML=`<h3>Кейсы</h3>${list?`<div class="two">${list}</div>`:"<p>Скоро будут новые кейсы</p>"}`;
+  }else if(page==="cases"){
+    const [name,,cost,groups]=cases[cur];
+    m.innerHTML=`<p><button onclick="go('cases')">‹ Назад к кейсам</button></p>
+    ${opts()}<div id="roll"><div id="strip"></div>${box(cur)}</div><h3>${name}</h3>
+    <div class="multi">${[1,2,3,5,10].map(k=>`<button class="${k===multi?"on":""}" onclick="multi=${k};draw()">x${k}</button>`).join("")}</div>
+    <button class="gold" onclick="openCase()" ${s.coins<cost*multi?"disabled":""}>Открыть ${multi>1?multi+" шт. ":""}за ${cost*multi} ${G}</button>
+    <div id="res"></div><p>Что внутри</p><div class="grid">${cases[cur][5].map(([i,p])=>`<div>${card(i)}<small>Шанс ${(p*100).toFixed(p<.01?3:1)}%</small></div>`).join("")}</div>`;
+  }else if(page==="up"){
+    const c=chance();
+    m.innerHTML=`<div class="scene">${scene()}${opts()}<div id="wheel" style="background:conic-gradient(var(--gold) ${c*360}deg,var(--line) 0)"><div id="arrow"></div><div id="hole">${Math.round(c*1000)/10}%</div></div></div>
+    <p id="msg">Выбери ставку и цель</p><div class="two">
+    <button onclick="go('inv')">${mine.length?`${mine.map(n=>art(s.inv[n])).join("")}Скинов: ${mine.length}/5<br>${stake()} ${G}`:"Ставка ➕ (до 5)"}</button>
+    ${target===null?`<button onclick="pick()">Цель ➕</button>`:card(target,"button",`onclick="pick()"`)}</div>
+    ${!mine.length||target===null?"":`<div class="box"><p>Добавить баланс: <b id="addv">${add} ${G}</b></p><input id="adds" type="range" min="0" max="${maxAdd()}" value="${add}" style="width:100%" oninput="setAdd(this.value)"><p><button onclick="addTo(.5)">До 50%</button> <button onclick="addTo(.75)">До 75%</button> <button onclick="setAdd(0)">Сброс</button></p></div>`}
+    <button class="gold" id="up" onclick="upgrade()" ${c?"":"disabled"}>Запустить апгрейд</button>
+    <div id="quick">${[["x2",2],["x4",4],["x8",8],["25%",0,.25],["50%",0,.5],["75%",0,.75]].map(q=>`<button onclick="quick(${q[1]},${q[2]||0})">${q[0]}</button>`).join("")}</div>`;
+  }else if(page==="craft"){
+    csel=csel.filter(n=>n<s.inv.length);
+    const v=craftSum();
+    m.innerHTML=`<h3>Крафт</h3><p>Выбери 4 скина: ${csel.length}/4${csel.length===4?`<br>Выпадет скин примерно от ${Math.round(v/4)} до ${v*4} ${G}`:""}</p>
+    <button class="gold" onclick="craft()" ${csel.length===4?"":"disabled"}>Скрафтить</button><div id="res"></div>
+    <div class="grid" style="margin-top:10px">${s.inv.map((i,n)=>card(i,"button",`onclick="sel(${n})" ${csel.includes(n)?"data-sel":""}`)).join("")}</div>${s.inv.length<4?"<p>Нужно минимум 4 скина</p>":""}`;
+  }else if(page==="tasks"){
+    m.innerHTML=tasksHtml();
+  }else if(page==="shop"){
+    m.innerHTML=`<h3>${picking?"Выбери цель":"Магазин"}</h3><div class="grid">${items.map((x,i)=>i).sort((a,b)=>items[a][3]-items[b][3]).map(i=>{const x=items[i];return card(i,"button",`onclick="buy(${i})" ${(picking?x[3]<=stake():s.coins<x[3])?"disabled":""}`)}).join("")}</div>`;
+  }else if(page==="inv"){
+    m.innerHTML=`<h3>Инвентарь</h3><p>${s.inv.length?"Выбери до 5 скинов для апгрейда":"Пусто. Купи скин в магазине"}</p>${mine.length?`<button class="gold" onclick="go('up')">В апгрейд: ${mine.length}/5</button>`:""}${s.inv.length?`<button class="gold" onclick="sellAll()">${sure?"Точно? Нажми ещё раз":"Продать всё за "+s.inv.reduce((a,i)=>a+items[i][3],0)+" "+G}</button>`:""}<div class="grid">${s.inv.map((i,n)=>`<div>${card(i,"button",`onclick="stakeSkin(${n})" ${mine.includes(n)?"data-sel":""}`)}<button onclick="sell(${n})">Продать</button></div>`).join("")}</div>`;
+  }else{
+    const xp=s.opened+s.ups+crafts(),lv=level();
+    m.innerHTML=`<div class="box"><span class="ico" style="font-size:80px">${s.ava||"🦖"}</span><div>${["🦖","🥷","💀","👻","🤖","🐺","🦊","🐻","🦅","🐲","😎","🎅"].map(a=>`<button onclick="s.ava='${a}';draw()" class="${(s.ava||"🦖")===a?"on":""}">${a}</button>`).join("")}</div><h2 onclick="rename()">${s.name.replace(/</g,"&lt;")} ✏️</h2>${window.user&&s.id?`<p>ID: <b>${+s.id}</b></p>`:""}<small>${window.user?"Аккаунт: "+window.user.replace(/</g,"&lt;"):"Прогресс сохраняется на телефоне"}</small>
+    <button class="gold" onclick="account()">${window.user?"Выйти из аккаунта":"Войти через Google"}</button><p id="lmsg"></p>
+    <h2 style="color:#c77dff">Уровень ${lv}/50</h2><progress value="${lv<50?xp%10:10}" max="10" style="width:100%"></progress><p>XP: ${xp} (кейс, апгрейд, крафт = 1)</p><p>Баланс<br><b>${s.coins} ${G}</b></p><p>📦 ${s.opened} кейсов &nbsp; ⏫ ${s.ups} апгрейдов</p></div>
+    ${window.adminBox?.()||""}
+    <div class="box"><p>Подарки за уровень</p>${giftsHtml()}</div>
+    <div class="box"><p>Лучший дроп</p>${s.best<0?"Пока нет":card(s.best)}</div>
+    <div class="box"><p>Выбито</p><div class="grid">${s.drops.map(i=>card(i)).join("")}</div></div>`;
+  }
+}
+// промокоды: "КОД":[голда, лимит активаций на всех]. Лимит работает только с Firebase
+const promos={"SNEG1":[1000,1000],"ELKA2":[2000,1000],"MOROZ3":[3000,1000],"ZIMA4":[4000,1000],"SALUT5":[5000,1000],
+  "PODAROK6":[6000,1000],"GIRLYANDA7":[7000,1000],"KURANTY8":[8000,1000],"METEL9":[9000,1000],"ORBITA10":[10000,1000],
+  "KOMETA25":[25000,500],"RAKETA50":[50000,300],"PLANETA75":[75000,200],"GALAXY100":[100000,100],
+  "MILLION-X7Q":[1000000,20],"MEGA-ORBITA-9ZK4":[10000000000,5]};
+let claiming=false;
+// впиши имя своего бота без @
+const BOT="orbitaupgrade_pay_bot";
+
+function topup(){if(BOT)window.open("https://t.me/"+BOT,"_blank");else $("pmsg").textContent="Бот ещё не подключён"}
+async function promo(){
+  const c=$("code").value.trim().toUpperCase().replace(/\s+/g," ");
+  const say=t=>$("pmsg").innerHTML=t;
+  s.used=s.used||[];
+  if(claiming)return;
+  if(busy)return say("Подожди конца прокрутки");
+  if(!Object.hasOwn(promos,c)&&!window.redeem)return say("Такого кода нет");
+  if(s.used.includes(c))return say("Этот код уже активирован");
+  if(!Object.hasOwn(promos,c)){
+    if(!window.user||!/^[A-ZА-Я0-9_-]{3,30}$/.test(c))return say(window.user?"Такого кода нет":"Войди через Google (в профиле)");
+    claiming=true;say("Проверяю…");
+    try{
+      const r=await window.redeem(c);
+      if(!r)return say("Кода нет или активации закончились");
+      s.used.push(c);s.coins+=r.gold;
+      if(items[r.skin]){s.inv.push(r.skin);got(r.skin)}
+      save();$("coins").innerHTML=s.coins+" "+G;
+      if(!busy&&(page==="shop"||page==="inv"))draw();
+      return say("Получено: "+(r.gold?"+"+r.gold+" "+G+" ":"")+(items[r.skin]?items[r.skin][1]+" "+items[r.skin][2]:""));
+    }catch(e){return say("Не удалось проверить код")}
+    finally{claiming=false}
+  }
+  if(window.claim){
+    if(!window.user)return say("Для этого кода войди через Google (в профиле)");
+    claiming=true;say("Проверяю…");
+    try{
+      if(!await window.claim(c,promos[c][1]))return say("Активации закончились");
+    }catch(e){return say("Не удалось проверить код, попробуй ещё раз")}
+    finally{claiming=false}
+  }
+  s.used.push(c);
+  s.coins+=promos[c][0];const t="+"+promos[c][0]+" "+G;
+  save();
+  $("coins").innerHTML=s.coins+" "+G;
+  if(!busy&&(page==="shop"||page==="inv"))draw();
+  say(t);
+}
+function rename(){const n=$("main").querySelector("h2");n.outerHTML=`<input id="nm" maxlength="20" placeholder="Новый ник">`;$("nm").onchange=e=>{s.name=e.target.value||s.name;draw()};$("nm").focus()}
+function stakeSkin(n){
+  const p=mine.indexOf(n);
+  if(p>=0)mine.splice(p,1);else if(mine.length<5)mine.push(n);
+  target=fixed=null;add=0;draw();
+}
+function pick(){if(busy||!mine.length)return;page="shop";picking=true;draw()}
+function buy(i){
+  if(picking){add=0;target=i;fixed=null;picking=false;page="up"}
+  else return ask(i);
+  draw();
+}
+// выбор количества перед покупкой (до 100 за раз)
+let qty=1;
+const maxQty=i=>Math.min(100,Math.floor(s.coins/items[i][3]));
+function ask(i){
+  if(busy||!maxQty(i))return;
+  qty=1;
+  const d=document.createElement("div");
+  d.id="buybox";
+  d.style.cssText="position:fixed;inset:0;z-index:50;background:#000b;display:grid;place-items:center;padding:16px";
+  d.innerHTML=`<div class="box" style="background:#0c1426;width:100%;max-width:320px;text-align:center"><p>${items[i][1]} <b>${items[i][2]}</b></p><p><button onclick="setQty(${i},qty-1)">−</button> <input id="qn" type="number" inputmode="numeric" min="1" max="${maxQty(i)}" value="1" style="width:80px;font:inherit;text-align:center" onchange="setQty(${i},this.value)"> <button onclick="setQty(${i},qty+1)">+</button> <button onclick="setQty(${i},100)">Макс</button></p><button class="gold" id="qbuy" onclick="confirmBuy(${i})">Купить 1 за ${items[i][3]} ${G}</button><p><button onclick="closeBuy()">Отмена</button></p></div>`;
+  document.body.appendChild(d);
+}
+function setQty(i,v){
+  qty=Math.max(1,Math.min(maxQty(i),Math.floor(+v||1)));
+  $("qn").value=qty;$("qbuy").innerHTML="Купить "+qty+" за "+qty*items[i][3]+" "+G;
+}
+function closeBuy(){$("buybox").remove()}
+function confirmBuy(i){
+  setQty(i,$("qn").value);
+  s.coins-=qty*items[i][3];
+  for(let n=0;n<qty;n++)s.inv.push(i);
+  closeBuy();draw();
+}
+function sell(n){s.coins+=items[s.inv[n]][3];s.inv.splice(n,1);mine=[],target=fixed=null;draw()}
+function sellAll(){
+  if(busy)return;
+  if(!sure){sure=true;draw();return}
+  s.coins+=s.inv.reduce((a,i)=>a+items[i][3],0);s.inv=[];sure=false;mine=[],target=fixed=null;draw();
+}
+function quick(x,c){
+  if(busy)return;
+  if(!mine.length){
+    if(!s.inv.length){$("msg").textContent="Сначала купи скин в магазине";return}
+    mine=[s.inv.reduce((m,i,n)=>items[i][3]<items[s.inv[m]][3]?n:m,0)];
+  }
+  add=0;
+  const p=stake(),want=x?p*x:p*.95/c;
+  const list=items.map((v,i)=>i).filter(i=>items[i][3]>p);
+  if(!list.length){draw();return}
+  target=list.sort((a,b)=>Math.abs(items[a][3]-want)-Math.abs(items[b][3]-want))[0];
+  fixed=c||null; // кнопки с процентами дают ровно этот шанс
+  draw();
+}
+function upgrade(){
+  const roll=Math.random(),win=roll<chance(),prize=target;
+  busy=true;s.ups++;Q().u++;s.coins-=add;add=0;$("coins").innerHTML=s.coins+" "+G;
+  const ms=s.fast?800:4000;spinSound(ms);
+  [...mine].sort((a,b)=>b-a).forEach(n=>s.inv.splice(n,1));mine=[];
+  if(win){s.inv.push(prize);got(prize);Q().w++}
+  save();
+  $("main").querySelectorAll("button:not(.opt),input").forEach(b=>b.disabled=true);
+  $("arrow").style.transition=`transform ${ms}ms cubic-bezier(.1,.7,.15,1)`;
+  $("arrow").style.transform=`rotate(${1800+roll*360}deg)`;
+  setTimeout(()=>{
+    $("msg").textContent=win?"Успех! "+items[prize][1]+" "+items[prize][2]:"Мимо, скины сгорели";
+    setTimeout(()=>{busy=false;mine=[],target=fixed=null;draw()},s.fast?800:1500);
+    beep(win?1100:180,.5);
+  },ms+100);
+}
+function openCase(){
+  const [,,cost]=cases[cur],k=multi;
+  if(busy||s.coins<cost*k)return;
+  draw();
+  busy=true;won=Array.from({length:k},()=>drop(cur));
+  s.coins-=cost*k;s.opened+=k;Q().o+=k;
+  won.forEach(i=>{s.inv.push(i);got(i)});mine=[],target=fixed=null;save();
+  $("coins").innerHTML=s.coins+" "+G;
+  $("main").querySelectorAll("button:not(.opt)").forEach(b=>b.disabled=true);
+  const ms=s.fast?900:5000;spinSound(ms);
+  const roll=$("roll");
+  if(k>1)roll.style.height="auto";
+  roll.innerHTML=won.map(w=>`<div class="row${k>1?" small":""}"><div class="strip">${Array.from({length:40},(v,n)=>card(n===35?w:drop(cur))).join("")}</div></div>`).join("");
+  roll.getBoundingClientRect();
+  roll.querySelectorAll(".strip").forEach(st=>{
+    st.style.transition=`transform ${ms}ms cubic-bezier(.1,.75,.15,1)`;
+    st.style.transform=`translateX(-${35*100+50+Math.random()*60-30}px)`;
+  });
+  $("res").innerHTML=`<p><button onclick="finish()">Пропустить анимацию</button></p>`;
+  timer=setTimeout(finish,ms+200);
+}
+function finish(){
+  clearTimeout(timer);busy=false;
+  ticks.forEach(clearTimeout);beep(1100,.4);
+  const list=won,n=cur,sum=list.reduce((a,i)=>a+items[i][3],0);draw();won=list;
+  $("roll").style.height="auto";
+  $("roll").innerHTML=list.length>1?`<div class="grid">${list.map(i=>card(i)).join("")}</div>`:card(list[0]);
+  if(list.length>1)$("roll").insertAdjacentHTML("beforeend","<style>#roll::after{display:none}</style>");
+  $("res").innerHTML=`<p><button onclick="sellWon()">Продать ${list.length>1?"всё ":""}за ${sum} ${G}</button></p>`;
+  $("main").querySelector(".gold").innerHTML="Открыть ещё раз за "+cases[n][2]*multi+" "+G;
+}
+function sellWon(){
+  if(busy||!won)return;
+  won.forEach(i=>{const n=s.inv.lastIndexOf(i);if(n>=0){s.inv.splice(n,1);s.coins+=items[i][3]}});
+  won=null;mine=[],target=fixed=null;draw();
+}
+// крафт: 4 скина превращаются в один, дороже или дешевле
+const craftSum=()=>csel.reduce((a,n)=>a+items[s.inv[n]][3],0);
+function sel(n){
+  if(busy)return;
+  const p=csel.indexOf(n);
+  if(p>=0)csel.splice(p,1);else if(csel.length<4)csel.push(n);
+  draw();
+}
+function craftDrop(v){
+  let list=items.map((x,i)=>i).filter(i=>items[i][3]>=v/4&&items[i][3]<=v*4);
+  if(!list.length)list=[items.reduce((b,x,i)=>Math.abs(x[3]-v)<Math.abs(items[b][3]-v)?i:b,0)];
+  const probs=k=>{const w=list.map(i=>Math.pow(items[i][3]/v,-k)),t=w.reduce((a,b)=>a+b);return w.map(x=>x/t)};
+  let lo=-5,hi=5;
+  for(let n=0;n<40;n++){const k=(lo+hi)/2;probs(k).reduce((a,p,j)=>a+p*items[list[j]][3],0)>v*.95?lo=k:hi=k}
+  const pr=probs(lo);let x=Math.random();
+  for(let j=0;j<list.length;j++){x-=pr[j];if(x<0)return list[j]}
+  return list[0];
+}
+function craft(){
+  if(busy||csel.length!==4)return;
+  const v=craftSum(),prize=craftDrop(v);
+  csel.sort((a,b)=>b-a).forEach(n=>s.inv.splice(n,1));csel=[];
+  s.inv.push(prize);got(prize);Q().c++;mine=[],target=fixed=null;
+  busy=true;draw();
+  $("main").querySelectorAll("button").forEach(b=>b.disabled=true);
+  $("res").innerHTML="<h2>Крафтим…</h2>";
+  const ms=s.fast?600:2000;spinSound(ms);
+  setTimeout(()=>{
+    busy=false;draw();beep(items[prize][3]>=v?1100:300,.5);
+    $("res").innerHTML=`<p>${items[prize][3]>=v?"Дороже!":"Дешевле"}</p>${card(prize)}`;
+  },ms);
+}
+// задания: [счётчик, название, цель, награда]
+const tasks=[["o","Открой 30 кейсов",30,30],["u","Сделай 30 апгрейдов",30,40],["c","Сделай 15 крафтов",15,50],["t","Играй 15 минут",900,30],
+  ["w","Выиграй 20 апгрейдов",20,70,"w5"],["o","Открой 150 кейсов",150,100,"o50"],["u","Сделай 100 апгрейдов",100,120,"u30"],
+  ["c","Сделай 60 крафтов",60,150,"c20"],["t","Играй 90 минут",5400,160,"t30"],["o","Открой 500 кейсов",500,250,"o200"]];
+// задания обновляются каждый день в полночь; крафты и выполненные задания прошлых дней остаются в XP
+function Q(){
+  const day=new Date().toDateString();
+  if(!s.q||s.q.day!==day){
+    if(s.q){s.oc=(s.oc||0)+s.q.c;s.od=(s.od||0)+s.q.done.length}
+    s.q={day,o:0,u:0,c:0,w:0,t:0,done:[]};
+  }
+  return s.q;
+}
+const crafts=()=>Q().c+(s.oc||0);
+// пасс: 50 уровней, уровень = 25 XP (в профиле 10). XP: кейс, апгрейд, крафт = 1, задание = 20
+function pxp(){const all=s.opened+s.ups+crafts();if(s.pb===undefined)s.pb=all;return all-s.pb+(Q().done.length+(s.od||0))*20}
+function passReward(l){
+  const skin={5:[100,500],10:[500,1500],15:[800,2500],20:[1000,4000],25:[2000,6000],30:[3000,8000],35:[4000,12000],40:[6000,18000],45:[8000,25000],50:[30000,100000]}[l];
+  return {gold:l*100,skin};
+}
+function passHtml(){
+  const x=pxp(),lv=Math.min(50,Math.floor(x/25));
+  s.pass=s.pass||[];
+  return `<div class="box"><h3>Пасс: ${lv}/50</h3><p>XP: ${lv<50?x%25+" / 25":"максимум"}</p><progress value="${lv<50?x%25:25}" max="25" style="width:100%"></progress>
+  <div style="max-height:240px;overflow-y:auto">${Array.from({length:50},(v,n)=>{
+    const l=n+1,r=passReward(l),done=s.pass.includes(l);
+    return `<button class="gold" onclick="claimPass(${l})" ${done||l>lv?"disabled":""}>Ур. ${l}: ${r.gold} ${G}${r.skin?" + скин "+r.skin.join("–"):""}${done?" ✔":""}</button>`;
+  }).join("")}</div></div>`;
+}
+// Пасс+ выдаёт только разработчик по ID. XP тот же, награды в 10 раз выше по голде
+function plusHtml(){
+  if(!s.plus)return `<div class="box"><h3>Пасс+ 🔒</h3><p>Его выдаёт разработчик</p></div>`;
+  const lv=Math.min(50,Math.floor(pxp()/25));s.passP=s.passP||[];
+  return `<div class="box"><h3>Пасс+: ${lv}/50</h3><div style="max-height:240px;overflow-y:auto">${Array.from({length:50},(v,n)=>{
+    const l=n+1,r=passReward(l),done=s.passP.includes(l);
+    return `<button class="gold" onclick="claimPlus(${l})" ${done||l>lv?"disabled":""}>Ур. ${l}: ${l*1000} ${G}${r.skin?" + скин "+r.skin.map(x=>x*2).join("–"):""}${done?" ✔":""}</button>`;
+  }).join("")}</div></div>`;
+}
+function claimPlus(l){
+  s.passP=s.passP||[];
+  if(busy||!s.plus||s.passP.includes(l)||Math.floor(pxp()/25)<l)return;
+  const r=passReward(l);s.passP.push(l);s.coins+=l*1000;
+  if(r.skin){const i=randomSkin(r.skin.map(x=>x*2));s.inv.push(i);got(i)}
+  beep(1100,.4);draw();
+}
+function randomSkin([a,b]){const p=items.map((x,i)=>i).filter(i=>items[i][3]>=a&&items[i][3]<=b);return p[Math.floor(Math.random()*p.length)]}
+function claimPass(l){
+  s.pass=s.pass||[];
+  if(busy||s.pass.includes(l)||Math.floor(pxp()/25)<l)return;
+  const r=passReward(l);s.pass.push(l);s.coins+=r.gold;
+  if(r.skin){const i=randomSkin(r.skin);s.inv.push(i);got(i)}
+  beep(1100,.4);draw();
+}
+function tasksHtml(){
+  const q=Q(),time=x=>Math.floor(x/60)+":"+String(x%60).padStart(2,"0");
+  return passHtml()+plusHtml()+"<h3>Задания на сегодня</h3><p>Обновляются каждый день в 00:00</p>"+tasks.map(([k,name,goal,prize,id=k])=>{
+    const v=Math.min(q[k],goal),done=q.done.includes(id);
+    return `<div class="box"><b>${name}</b><p>${k==="t"?time(v)+" / "+time(goal):v+" / "+goal}</p><progress value="${v}" max="${goal}" style="width:100%"></progress>
+    <button class="gold" onclick="claimTask('${id}')" ${done||v<goal?"disabled":""}>${done?"Получено":"Забрать "+prize+" "+G}</button></div>`;
+  }).join("");
+}
+function claimTask(k){
+  const q=Q(),t=tasks.find(x=>(x[4]||x[0])===k);
+  if(q.done.includes(k)||q[t[0]]<t[2])return;
+  q.done.push(k);s.coins+=t[3];beep(1100,.4);draw();
+}
+setInterval(()=>{
+  const q=Q();
+  if(document.hidden||q.t>=5400)return;
+  q.t++;
+  if(q.t%10===0)save();
+  if(page==="tasks"){const tops=[...$("main").querySelectorAll(".box div")].map(x=>x.scrollTop);$("main").innerHTML=tasksHtml();$("main").querySelectorAll(".box div").forEach((x,n)=>x.scrollTop=tops[n]||0)}
+},1000);
+const level=()=>Math.min(50,1+Math.floor((s.opened+s.ups+crafts())/10));
+// уровень: [голда, скин от, скин до]
+const gifts={10:[1000],20:[5000],25:[0,500,3000],30:[0,1000,5000],40:[7500],45:[0,3000,10000],50:[10000,10000,40000]};
+const giftsHtml=()=>Object.entries(gifts).map(([l,[g,a,b]])=>{
+  const done=(s.lv||[]).includes(+l);
+  return `<button class="gold" onclick="gift(${l})" ${done||level()<l?"disabled":""}>Ур. ${l}: ${[g?g+" "+G:"",a?"скин "+a+"–"+b:""].filter(x=>x).join(" + ")}${done?" ✔":""}</button>`;
+}).join("");
+function gift(l){
+  s.lv=s.lv||[];
+  if(busy||s.lv.includes(l)||level()<l)return;
+  const [g,a,b]=gifts[l];s.lv.push(l);s.coins+=g;
+  if(a){const p=items.map((x,i)=>i).filter(i=>items[i][3]>=a&&items[i][3]<=b),i=p[Math.floor(Math.random()*p.length)];s.inv.push(i);got(i)}
+  beep(1100,.4);draw();
+}
+function withdraw(){
+  if(BOT)window.open("https://t.me/"+BOT+"?start=withdraw_"+(+s.id||0),"_blank");
+  else $("pmsg").textContent="Бот ещё не подключён";
+}
+draw();
+for(let i=0;i<35;i++){
+  const f=document.createElement("span");
+  f.className="snow";f.textContent=i%3?"•":"❄";
+  f.style.cssText=`left:${Math.random()*96}vw;font-size:${8+Math.random()*14}px;opacity:${.3+Math.random()*.5};animation-duration:${6+Math.random()*9}s;animation-delay:-${Math.random()*15}s`;
+  document.body.appendChild(f);
+}
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// вставь сюда настройки из Firebase. Пока apiKey пустой, игра работает без входа
+const FB={
+  apiKey:"AIzaSyCpHX9cX7rN24nAc-vQDsuORM-KCK1-zks",
+      authDomain:"orbita-upgrade-a45d7.firebaseapp.com",
+
+
+  projectId:"orbita-upgrade-a45d7",
+  appId:"1:612222786621:web:e5859811f2503eb56ade54"
+};
+const ADMIN="kacbaastamur@gmail.com";
+// модератор: может только выдавать голду по ID
+const MODER="solovodov4332@gmail.com";
+
+// твоя почта Google: у этого аккаунта появится выдача голды
+
+const msg=t=>{const e=$("lmsg");if(e)e.textContent=t};
+window.account=()=>msg("Вход ещё не настроен: вставь настройки Firebase в FB");
+if(FB.apiKey&&window.firebase){
+  firebase.initializeApp(FB);
+  const auth=firebase.auth(),db=firebase.firestore();
+  let doc=null,wait;
+  window.cloud=()=>{if(!doc)return;clearTimeout(wait);const ref=doc,data=JSON.stringify(s);wait=setTimeout(()=>ref.set({save:data}).catch(()=>{}),1000)};
+  window.claim=(code,max)=>{
+    const ref=db.collection("promo").doc(code);
+    return db.runTransaction(async t=>{
+      const d=await t.get(ref),n=d.exists?d.data().used:0;
+      if(n>=max)return false;
+      t.set(ref,{used:n+1});return true;
+    });
+  };
+  // общая лента: кто что выбил (с задержкой, чтобы не спойлерить прокрутку)
+  window.share=i=>{const u=auth.currentUser,n=s.name;if(u)setTimeout(()=>db.collection("feed").add({i,n,t:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{}),6000)};
+  db.collection("feed").orderBy("t","desc").limit(15).onSnapshot(q=>{live=q.docs.map(d=>d.data());if(!busy)drawFeed()},()=>{live=null});
+  // выдача голды по ID. Защиту дают правила Firestore, а не эта проверка
+  window.adminBox=()=>ADMIN&&window.user===ADMIN?`<div class="box"><p>Выдать голду</p><p><input id="gid" type="number" placeholder="ID игрока"> <input id="gsum" type="number" placeholder="Сколько"></p><button class="gold" onclick="give()">Выдать</button><p id="gmsg"></p></div>
+  <div class="box"><p>Создать промокод</p><p><input id="pcode" placeholder="КОД"></p><p><input id="pgold" type="number" placeholder="Голда"> <input id="pmax" type="number" placeholder="Активаций"></p><p><select id="pskin" style="width:100%"><option value="-1">Без скина</option>${items.map((x,i)=>`<option value="${i}">${x[1]} ${x[2]} (${x[3]})</option>`).join("")}</select></p><button class="gold" onclick="makeCode()">Создать</button><p id="cmsg"></p></div>
+  <div class="box"><p>Забрать у игрока</p><p><input id="tid" type="number" placeholder="ID игрока"></p><button onclick="look()">Посмотреть</button><p id="tinfo"></p><p><input id="tgold" type="number" placeholder="Сколько голды"></p><p><select id="tskin" style="width:100%"><option value="-1">Скин не забирать</option></select></p><button class="gold" onclick="takeAway()">Забрать</button><p id="tmsg"></p></div>
+  <div class="box"><p>Выдать Пасс+</p><p><input id="ppid" type="number" placeholder="ID игрока"></p><button class="gold" onclick="givePlus()">Выдать Пасс+</button><p id="ppmsg"></p></div>`:window.user===MODER?`<div class="box"><p>Выдать голду</p><p><input id="gid" type="number" placeholder="ID игрока"> <input id="gsum" type="number" placeholder="Сколько"></p><button class="gold" onclick="give()">Выдать</button><p id="gmsg"></p></div>`:"";
+  window.give=async()=>{
+    const id=Math.floor(+$("gid").value),gold=Math.floor(+$("gsum").value),say=t=>$("gmsg").textContent=t;
+    if(!(id>0&&gold>0))return say("Введи ID и сумму");
+    try{
+      const p=await db.collection("players").doc(""+id).get();
+      if(!p.exists)return say("Игрок с таким ID не найден");
+      await db.collection("gifts").add({uid:p.data().uid,gold});
+      say("Отправлено игроку "+id);
+    }catch(e){say("Не вышло: "+e.code)}
+  };
+  window.makeCode=async()=>{
+    const c=$("pcode").value.trim().toUpperCase(),gold=Math.max(0,Math.floor(+$("pgold").value)),max=Math.floor(+$("pmax").value),skin=+$("pskin").value,say=t=>$("cmsg").textContent=t;
+    if(!/^[A-ZА-Я0-9_-]{3,30}$/.test(c)||!(max>0)||(!gold&&skin<0))return say("Нужны код (от 3 букв, без пробелов), активации и голда или скин");
+    if(Object.hasOwn(promos,c))return say("Такой код уже есть");
+    try{await db.collection("codes").doc(c).set({gold,skin,max,used:0});say("Создан: "+c)}
+    catch(e){say("Не вышло (возможно, код уже есть): "+e.code)}
+  };
+  window.redeem=c=>{const r=db.collection("codes").doc(c);return db.runTransaction(async t=>{
+    const d=(await t.get(r)).data();
+    if(!d||d.used>=d.max)return null;
+    t.update(r,{used:d.used+1});return d;
+  })};
+  let seen=null;
+  window.look=async()=>{
+    const id=Math.floor(+$("tid").value),say=t=>$("tmsg").textContent=t;
+    seen=null;$("tinfo").textContent="";$("tskin").length=1;say("");
+    if(!(id>0))return say("Введи ID");
+    try{
+      const p=await db.collection("players").doc(""+id).get();
+      if(!p.exists)return say("Игрок с таким ID не найден");
+      const d=await db.collection("users").doc(p.data().uid).get(),v=JSON.parse(d.data().save);
+      seen={id,uid:p.data().uid};
+      $("tinfo").textContent=String(v.name)+": "+v.coins+" "+"голды, скинов: "+v.inv.length;
+      v.inv.forEach(i=>{if(items[i])$("tskin").add(new Option(items[i][1]+" "+items[i][2]+" ("+items[i][3]+")",i))});
+    }catch(e){say("Не вышло: "+(e.code||e.message))}
+  };
+  window.takeAway=async()=>{
+    const gold=Math.max(0,Math.floor(+$("tgold").value)),skin=+$("tskin").value,say=t=>$("tmsg").textContent=t;
+    if(!seen||seen.id!==Math.floor(+$("tid").value))return say("Сначала нажми «Посмотреть»");
+    if(!gold&&skin<0)return say("Укажи голду или скин");
+    try{await db.collection("gifts").add({uid:seen.uid,takeGold:gold,takeSkin:skin});say("Готово: спишется у игрока, когда он в игре или зайдёт")}
+    catch(e){say("Не вышло: "+e.code)}
+  };
+  window.givePlus=async()=>{
+    const id=Math.floor(+$("ppid").value),say=t=>$("ppmsg").textContent=t;
+    if(!(id>0))return say("Введи ID");
+    try{
+      const p=await db.collection("players").doc(""+id).get();
+      if(!p.exists)return say("Игрок с таким ID не найден");
+      await db.collection("gifts").add({uid:p.data().uid,plus:true});
+      say("Пасс+ отправлен игроку "+id);
+    }catch(e){say("Не вышло: "+e.code)}
+  };
+  let stopGifts,taking=new Set();
+  const listen=(uid,ref)=>stopGifts=db.collection("gifts").where("uid","==",uid).onSnapshot(q=>q.docs.forEach(async g=>{
+    if(taking.has(g.id))return;
+    taking.add(g.id);
+    const {gold=0,takeGold=0,takeSkin=-1,plus}=g.data(),coins=s.coins,inv=[...s.inv],had=s.plus;
+    if(plus)s.plus=true;
+    s.coins=Math.max(0,s.coins+gold-takeGold);
+    const n=s.inv.lastIndexOf(takeSkin);
+    if(n>=0){s.inv.splice(n,1);mine=[];csel=[];target=fixed=null}
+    const b=db.batch();b.delete(g.ref);b.set(ref,{save:JSON.stringify(s)});
+    try{await b.commit();save();$("coins").innerHTML=s.coins+" "+G;if(gold)$("online").textContent="🎁 +"+gold;if(!busy&&page!=="me")draw()}
+    catch(e){s.coins=coins;s.inv=inv;s.plus=had;taking.delete(g.id)}
+  }));
+  // порядковый ID игрока
+  const newId=()=>{
+    const ref=db.collection("meta").doc("ids");
+    return db.runTransaction(async t=>{
+      const d=await t.get(ref),n=(d.exists?d.data().n:0)+1;
+      t.set(ref,{n});return n;
+    });
+  };
+  // онлайн: кто из вошедших отмечался за последние 2,5 минуты
+  const ping=async()=>{
+    const u=auth.currentUser;
+    if(!u||document.hidden)return;
+    try{
+      await db.collection("online").doc(u.uid).set({t:firebase.firestore.FieldValue.serverTimestamp()});
+      const q=await db.collection("online").where("t",">",firebase.firestore.Timestamp.fromMillis(Date.now()-150000)).get();
+      if(auth.currentUser)$("online").textContent="🟢 "+q.size;
+    }catch(e){$("online").textContent=""}
+  };
+  setInterval(ping,60000);
+  document.addEventListener("visibilitychange",ping);
+  window.account=()=>{
+    if(busy)return;
+    if(window.user)auth.signOut();
+    else auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>msg("Не вышло: "+e.code+". Открой сайт в Chrome."));
+  };
+  auth.onAuthStateChanged(async u=>{
+    stopGifts?.();
+    if(!u){doc=null;window.user="";$("online").textContent="";draw();return}
+    try{
+      const ref=db.collection("users").doc(u.uid),snap=await ref.get();
+      if(snap.exists)s=JSON.parse(snap.data().save);
+      else{
+        if(s.uid&&s.uid!==u.uid)s={coins:0,inv:[],opened:0,ups:0,best:-1,drops:[]};
+        s.name=(u.displayName||"Игрок").slice(0,20);
+      }
+      if(!s.id)try{s.id=await newId()}catch(e){}
+      s.uid=u.uid;doc=ref;window.user=u.email||u.displayName;mine=[],target=fixed=null;draw();ping();
+      if(s.id){db.collection("players").doc(""+s.id).set({uid:u.uid}).catch(()=>{});await ref.set({save:JSON.stringify(s)});listen(u.uid,ref)}
+    }catch(e){msg("Не удалось загрузить аккаунт. Обнови страницу.")}
+  });
+}
+</script>
+</body>
+</html>
